@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>실시간 1:1 비밀 대화</title>
+    <!-- PeerJS 라이브러리 불러오기 -->
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; background: #f0f2f5; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .container { width: 100%; max-width: 400px; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; flex-direction: column; height: 80vh; }
+        .screen { display: flex; flex-direction: column; height: 100%; }
+        #chat-area { display: none; }
+        input, button { padding: 12px; margin: 6px 0; border: 1px solid #ddd; border-radius: 6px; font-size: 16px; }
+        button { background-color: #4CAF50; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #45a049; }
+        #messages { flex: 1; border: 1px solid #eee; border-radius: 6px; padding: 10px; overflow-y: auto; background: #fafafa; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
+        .msg { padding: 8px 12px; border-radius: 8px; max-width: 75%; word-break: break-all; }
+        .msg.me { background-color: #dcf8c6; align-self: flex-end; }
+        .msg.other { background-color: #fff; border: 1px solid #ddd; align-self: flex-start; }
+        .input-group { display: flex; gap: 6px; }
+        .input-group input { flex: 1; margin: 0; }
+        .input-group button { width: 70px; margin: 0; }
+        .box { background: #f9f9f9; padding: 10px; border-radius: 6px; margin-bottom: 10px; font-size: 14px; word-break: break-all; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 연결 설정 화면 -->
+    <div id="setup-screen" class="screen">
+        <h2>⚡ 실시간 P2P 채팅</h2>
+        <div class="box">
+            내 고유 코드: <b id="my-id" style="color:#e91e63;">생성 중...</b><br>
+            <span style="font-size:12px; color:#666;">이 코드를 대화할 상대에게 알려주세요.</span>
+        </div>
+        <p style="margin:5px 0; font-weight:bold;">상대방 코드 입력하여 접속하기</p>
+        <input type="text" id="target-id-input" placeholder="상대방의 고유 코드 입력">
+        <button onclick="connectToPeer()">상대와 연결하기</button>
+    </div>
+
+    <!-- 실시간 채팅 화면 -->
+    <div id="chat-area" class="screen">
+        <h3>💬 실시간 연결됨</h3>
+        <div id="messages"></div>
+        <div class="input-group">
+            <input type="text" id="msg-input" placeholder="메시지 입력..." onkeypress="if(event.key==='Enter') sendMsg()">
+            <button onclick="sendMsg()">전송</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let peer;
+    let conn;
+
+    // 랜덤으로 내 고유 ID 생성 (숫자 4자리)
+    const randomId = "chat_" + Math.floor(1000 + Math.random() * 9000);
+    
+    // Peer 객체 생성 (무료 퍼블릭 서버 이용)
+    peer = new Peer(randomId);
+
+    peer.on('open', (id) => {
+        document.getElementById('my-id').textContent = id;
+    });
+
+    // 다른 사람이 나에게 연결해 올 때
+    peer.on('connection', (connection) => {
+        conn = connection;
+        setupConnection();
+        showChatScreen();
+        appendSystemMsg("상대방이 연결되었습니다!");
+    });
+
+    // 내가 상대방에게 연결할 때
+    function connectToPeer() {
+        const targetId = document.getElementById('target-id-input').value.trim();
+        if (!targetId) {
+            alert("상대방 코드를 입력해주세요!");
+            return;
+        }
+        conn = peer.connect(targetId);
+        setupConnection();
+        showChatScreen();
+        appendSystemMsg("상대방에게 연결을 요청했습니다...");
+    }
+
+    // 데이터 통신 세팅
+    function setupConnection() {
+        conn.on('data', (data) => {
+            appendMsg(data, 'other');
+        });
+        conn.on('close', () => {
+            alert("상대방과의 연결이 끊어졌습니다.");
+            location.reload();
+        });
+    }
+
+    // 메시지 전송
+    function sendMsg() {
+        const text = document.getElementById('msg-input').value.trim();
+        if (!text || !conn) return;
+
+        conn.send(text);
+        appendMsg(text, 'me');
+        document.getElementById('msg-input').value = '';
+    }
+
+    // 화면에 메시지 표시
+    function appendMsg(text, sender) {
+        const messagesDiv = document.getElementById('messages');
+        const div = document.createElement('div');
+        div.className = `msg ${sender}`;
+        div.textContent = text;
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function appendSystemMsg(text) {
+        const messagesDiv = document.getElementById('messages');
+        const div = document.createElement('div');
+        div.style.textAlign = "center";
+        div.style.color = "#888";
+        div.style.fontSize = "13px";
+        div.style.margin = "5px 0";
+        div.textContent = text;
+        messagesDiv.appendChild(div);
+    }
+
+    function showChatScreen() {
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('chat-area').style.display = 'flex';
+    }
+</script>
+
+</body>
+</html>
